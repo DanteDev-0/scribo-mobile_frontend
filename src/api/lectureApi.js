@@ -1,13 +1,18 @@
 // Visual Studio launchSettings.json içindeki "http" profilinin portunu yaz
 const BASE_URL = "http://localhost:5213/api";
 
-export async function getLecturesByCourse(courseName, date = null) {
-  const params = new URLSearchParams({ courseName });
+export async function getLecturesByCourse(courseName = "", date = null) {
+  const params = new URLSearchParams();
+
+  if (courseName && courseName.trim()) {
+    params.append("courseName", courseName.trim());
+  }
   if (date) {
     params.append("date", date);
   }
 
-  const url = `${BASE_URL}/Lecture?${params.toString()}`;
+  const query = params.toString();
+  const url = query ? `${BASE_URL}/Lecture?${query}` : `${BASE_URL}/Lecture`;
   console.log("GET isteği atılıyor:", url);
 
   const response = await fetch(url);

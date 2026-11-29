@@ -1,87 +1,86 @@
+import React from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft } from "lucide-react-native";
 import Markdown from "react-native-markdown-display";
-
-const markdownStyles = {
-  body: { color: "#E5E7EB", fontSize: 15, lineHeight: 24 },
-  heading1: {
-    color: "#F9FAFB",
-    fontSize: 22,
-    fontWeight: "700",
-    marginVertical: 10,
-  },
-  heading2: {
-    color: "#FF9100",
-    fontSize: 18,
-    fontWeight: "700",
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  heading3: {
-    color: "#F3F4F6",
-    fontSize: 16,
-    fontWeight: "600",
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  strong: { color: "#FFFFFF", fontWeight: "700" },
-  bullet_list: { marginVertical: 6 },
-  list_item: { marginVertical: 3 },
-  blockquote: {
-    backgroundColor: "#1a1a1c",
-    borderLeftColor: "#FF9100",
-    borderLeftWidth: 3,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginVertical: 8,
-  },
-  code_inline: {
-    backgroundColor: "#1a1a1c",
-    color: "#FF9100",
-    paddingHorizontal: 4,
-    borderRadius: 4,
-  },
-};
+import { markdownStyles } from "../constants/markdownStyles";
+import { formatNoteDate, formatDurationMinutes } from "../utils/format";
 
 export default function NoteDetailScreen({ navigation, route }) {
   const record = route.params?.record;
 
   if (!record) {
     return (
-      <SafeAreaView className="flex-1 bg-bg items-center justify-center">
-        <Text className="text-gray-400">Not bulunamadı.</Text>
+      <SafeAreaView
+        className="flex-1 bg-[#0D0D0F] items-center justify-center px-6"
+        edges={["top", "bottom"]}
+      >
+        <Text className="text-gray-400 text-sm mb-4">Not bulunamadı.</Text>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          className="px-4 py-2 rounded-xl bg-[#141416] border border-[#222226]"
+        >
+          <Text className="text-gray-200 text-xs font-semibold">Geri Dön</Text>
+        </Pressable>
       </SafeAreaView>
     );
   }
 
+  const dateText = formatNoteDate(record.createdAt || record.recordDate);
+  const durationText = formatDurationMinutes(record.durationSeconds);
+
   return (
-    <SafeAreaView className="flex-1 bg-bg px-5 pt-4">
+    <SafeAreaView
+      className="flex-1 bg-[#0D0D0F] px-5 pt-3"
+      edges={["top", "bottom"]}
+    >
+      {/* Üst Bar */}
       <View className="flex-row items-center justify-between mb-4">
         <Pressable
           onPress={() => navigation.goBack()}
-          className="p-2 -ml-2 rounded-full active:bg-surface"
+          hitSlop={8}
+          className="p-2 -ml-2 rounded-full active:bg-[#141416]"
         >
           <ArrowLeft color="#F3F4F6" size={22} />
         </Pressable>
-        <View className="px-3 py-1 rounded-full bg-surface border border-border">
-          <Text className="text-accent text-xs font-semibold uppercase">
+
+        <View className="px-3 py-1 rounded-full bg-[#141416] border border-[#26262C]">
+          <Text className="text-[#F97316] text-xs font-semibold uppercase tracking-wider">
             {record.courseName}
           </Text>
         </View>
+
         <View className="w-8" />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-        <Text className="text-2xl font-bold text-gray-100 mb-4">
+      {/* İçerik */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 40 }}
+      >
+        <Text className="text-2xl font-bold text-gray-100 leading-8">
           {record.subject}
         </Text>
+
+        {(dateText || durationText) && (
+          <View className="flex-row items-center mt-2 mb-4 pb-4 border-b border-[#222226]">
+            {dateText ? (
+              <Text className="text-gray-400 text-xs">{dateText}</Text>
+            ) : null}
+            {dateText && durationText ? (
+              <Text className="text-gray-600 text-xs mx-2">•</Text>
+            ) : null}
+            {durationText ? (
+              <Text className="text-gray-300 text-xs font-medium">
+                {durationText}
+              </Text>
+            ) : null}
+          </View>
+        )}
 
         <Markdown style={markdownStyles}>
           {record.formattedNotes || "_Özet içeriği boş._"}
         </Markdown>
-
-        <View className="h-12" />
       </ScrollView>
     </SafeAreaView>
   );
