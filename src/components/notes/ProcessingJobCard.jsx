@@ -4,8 +4,33 @@ import { AudioLines, RotateCcw, Trash2 } from "lucide-react-native";
 import { formatNoteDate, formatDurationMinutes } from "../../utils/format";
 
 export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
-  const isFailed = job.status === "failed";
+  const status = String(job.status || "processing").toLowerCase();
+  const isFailed = status === "failed";
+  const isQueued = status === "queued" || status === "pending";
+  const isUploading = status === "uploading";
   const durationText = formatDurationMinutes(job.durationSeconds);
+
+  const hasProgress =
+    !isFailed &&
+    typeof job.progress === "number" &&
+    !Number.isNaN(job.progress);
+  const clampedProgress = hasProgress
+    ? Math.max(4, Math.min(100, Math.round(job.progress)))
+    : 0;
+
+  const badgeLabel = isUploading
+    ? "Yükleniyor"
+    : isQueued
+      ? "Sırada"
+      : "İşleniyor";
+
+  const descriptionText =
+    job.progressMessage ||
+    (isUploading
+      ? "Ses dosyası sunucuya yükleniyor..."
+      : isQueued
+        ? "Ders notu işleme sırasına alındı, birazdan başlayacak..."
+        : "Ses metne dönüştürülüyor ve özet hazırlanıyor...");
 
   return (
     <View
@@ -20,6 +45,7 @@ export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
       />
 
       <View className="p-4">
+        {/* Üst Meta Satırı + Durum Rozeti */}
         <View className="flex-row items-center justify-between mb-2">
           <View className="flex-row items-center flex-1 mr-2">
             <View
@@ -37,14 +63,14 @@ export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
             <Text className="text-gray-400 text-xs">
               {formatNoteDate(job.createdAt)}
             </Text>
-            {durationText && (
+            {durationText ? (
               <>
                 <Text className="text-gray-500 text-xs mx-1.5">•</Text>
                 <Text className="text-gray-300 text-xs font-medium">
                   {durationText}
                 </Text>
               </>
-            )}
+            ) : null}
           </View>
 
           {isFailed ? (
@@ -57,12 +83,13 @@ export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
             <View className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#2A1D12] border border-[#4A2E16]">
               <ActivityIndicator size={12} color="#F97316" />
               <Text className="text-[#F97316] text-[11px] font-semibold">
-                İşleniyor
+                {badgeLabel}
               </Text>
             </View>
           )}
         </View>
 
+        {/* Başlık + Ses İkonu */}
         <View className="flex-row items-center justify-between">
           <Text
             numberOfLines={1}
@@ -77,10 +104,11 @@ export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
           )}
         </View>
 
+        {/* Hata Durumu veya İlerleme Çubuğu */}
         {isFailed ? (
           <View className="mt-2.5">
             <Text numberOfLines={2} className="text-red-300 text-xs mb-2.5">
-              {job.error}
+              {job.error || "Ders notu hazırlanırken bir hata oluştu."}
             </Text>
             <View className="flex-row items-center gap-2">
               {onRetry && job.retryable !== false && (
@@ -111,10 +139,34 @@ export default function ProcessingJobCard({ job, onRetry, onDismiss }) {
             </View>
           </View>
         ) : (
-          <Text className="text-gray-400 text-xs mt-1.5 leading-4">
-            Ses metne dönüştürülüyor ve özet hazırlanıyor... Yeni ders kaydı
-            başlatabilirsiniz.
-          </Text>
+          <View className="mt-2">
+            <Text className="text-gray-400 text-xs leading-4">
+              {descriptionText}
+            </Text>
+
+            {hasProgress && (
+              <View className="mt-3">
+                <View className="h-1.5 w-full rounded-full bg-[#26262C] overflow-hidden">
+                  <View
+                    style={{ width: `${clampedProgress}%` }}
+                    className="h-full rounded-full bg-[#F97316]"
+                  />
+                </View>
+
+                <View className="flex-row items-center justify-between mt-1.5">
+                  <Text className="text-gray-500 text-[11px]">
+                    Arka planda hazırlanıyor
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-[#F97316] text-[11px] font-semibold"
+                  >
+                    %{Math.round(job.progress)} Tamamlandı
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
         )}
       </View>
     </View>

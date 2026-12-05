@@ -27,6 +27,8 @@ function isRetryableError(err) {
   // İstemci kaynaklı kalıcı hataları (400, 413 vb.) sonsuza kadar tekrar deneme
   if (
     raw.includes("400") ||
+    raw.includes("401") ||
+    raw.includes("403") ||
     raw.includes("413") ||
     raw.includes("415") ||
     raw.includes("422")

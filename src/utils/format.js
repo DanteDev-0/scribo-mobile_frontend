@@ -55,3 +55,12 @@ export function getCleanPreview(markdown = "") {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export function normalizeLectureStatus(status) {
+  if (typeof status === "number") {
+    return (
+      ["queued", "processing", "completed", "failed"][status] || "completed"
+    );
+  }
+  return String(status || "completed").toLowerCase();
+}

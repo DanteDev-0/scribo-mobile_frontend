@@ -1,25 +1,37 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
   FlatList,
   ActivityIndicator,
   RefreshControl,
+  TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import useNotes from "../hooks/userNotes";
 import NotesSearchBar from "../components/notes/NotesSearchBar";
 import CourseFilterBar from "../components/notes/CourseFilterBar";
 import ProcessingJobCard from "../components/notes/ProcessingJobCard";
 import LectureCard from "../components/notes/LectureCard";
 import ConfirmModal from "../components/ConfirmModal";
+import { normalizeLectureStatus } from "../utils/format";
 
 export default function NotesScreen({ navigation }) {
   const notes = useNotes();
+  const listRef = useRef(null);
   const [jobToDelete, setJobToDelete] = useState(null);
+  const [lectureToDelete, setLectureToDelete] = useState(null);
+
+  const handlePageChange = (nextPage) => {
+    notes.setCurrentPage(nextPage);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const renderItem = ({ item }) => {
-    if (item.status === "Processing") {
+    const status = normalizeLectureStatus(item.status);
+
+    if (status === "queued" || status === "processing" || status === "failed") {
       return (
         <ProcessingJobCard
           job={{
@@ -28,8 +40,17 @@ export default function NotesScreen({ navigation }) {
             subject: item.subject,
             createdAt: item.createdAt || item.recordDate,
             durationSeconds: item.durationSeconds,
-            status: "processing",
+            status,
+            progress: item.progress ?? (status === "queued" ? 0 : 10),
+            progressMessage: item.progressMessage,
+            error:
+              "Ders notu hazırlanırken bir hata oluştu. Tekrar deneyebilirsiniz.",
+            retryable: true,
           }}
+          onRetry={status === "failed" ? notes.retryLecture : undefined}
+          onDismiss={
+            status === "failed" ? () => setLectureToDelete(item) : undefined
+          }
         />
       );
     }
@@ -38,6 +59,7 @@ export default function NotesScreen({ navigation }) {
       <LectureCard
         item={item}
         onPress={() => navigation.navigate("NoteDetail", { record: item })}
+        onDelete={setLectureToDelete}
       />
     );
   };
@@ -45,7 +67,7 @@ export default function NotesScreen({ navigation }) {
   return (
     <SafeAreaView className="flex-1 bg-[#0D0D0F]" edges={["top"]}>
       <View className="flex-1 px-4 pt-3">
-        {/* Başlık + Filtrelenmiş Not Sayısı */}
+        {/* Başlık + Toplam Not Sayısı */}
         <View className="flex-row items-center gap-2.5 mb-3.5">
           <Text className="text-white text-2xl font-bold">Ders Notlarım</Text>
           <View className="px-2.5 py-0.5 rounded-full bg-[#1C1C20] border border-[#2A2A30]">
@@ -70,7 +92,8 @@ export default function NotesScreen({ navigation }) {
         />
 
         <FlatList
-          data={notes.filteredLectures}
+          ref={listRef}
+          data={notes.paginatedLectures}
           keyExtractor={(item, idx) => String(item.id ?? idx)}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
@@ -105,6 +128,50 @@ export default function NotesScreen({ navigation }) {
               )}
             </>
           }
+          ListFooterComponent={
+            notes.totalPages > 1 ? (
+              <View className="flex-row items-center justify-between pt-2 pb-4">
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  disabled={notes.currentPage <= 1}
+                  onPress={() => handlePageChange(notes.currentPage - 1)}
+                  className={`flex-row items-center gap-1 px-3.5 py-2 rounded-xl border ${
+                    notes.currentPage <= 1
+                      ? "bg-[#111113] border-[#1E1E22] opacity-40"
+                      : "bg-[#141416] border-[#26262C]"
+                  }`}
+                >
+                  <ChevronLeft size={15} color="#E5E7EB" />
+                  <Text className="text-gray-200 text-xs font-semibold">
+                    Önceki
+                  </Text>
+                </TouchableOpacity>
+
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-gray-400 text-xs font-medium"
+                >
+                  Sayfa {notes.currentPage} / {notes.totalPages}
+                </Text>
+
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  disabled={notes.currentPage >= notes.totalPages}
+                  onPress={() => handlePageChange(notes.currentPage + 1)}
+                  className={`flex-row items-center gap-1 px-3.5 py-2 rounded-xl border ${
+                    notes.currentPage >= notes.totalPages
+                      ? "bg-[#111113] border-[#1E1E22] opacity-40"
+                      : "bg-[#141416] border-[#26262C]"
+                  }`}
+                >
+                  <Text className="text-gray-200 text-xs font-semibold">
+                    Sonraki
+                  </Text>
+                  <ChevronRight size={15} color="#E5E7EB" />
+                </TouchableOpacity>
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             notes.loading ? (
               <View className="flex-1 items-center justify-center py-16">
@@ -121,6 +188,8 @@ export default function NotesScreen({ navigation }) {
             ) : null
           }
         />
+
+        {/* İşlenen Kuyruk Kaydı Silme Onayı */}
         <ConfirmModal
           visible={jobToDelete !== null}
           variant="danger"
@@ -138,6 +207,28 @@ export default function NotesScreen({ navigation }) {
             setJobToDelete(null);
             if (targetId) {
               notes.dismissJob(targetId);
+            }
+          }}
+        />
+
+        {/* Kayıtlı Ders Notu Soft Delete Onayı */}
+        <ConfirmModal
+          visible={lectureToDelete !== null}
+          variant="danger"
+          title="Ders Notunu Sil"
+          description={
+            lectureToDelete
+              ? `"${lectureToDelete.courseName} - ${lectureToDelete.subject}" notu silinecek. Devam etmek istiyor musun?`
+              : ""
+          }
+          cancelText="Vazgeç"
+          confirmText="Sil"
+          onCancel={() => setLectureToDelete(null)}
+          onConfirm={() => {
+            const targetId = lectureToDelete?.id;
+            setLectureToDelete(null);
+            if (targetId) {
+              notes.deleteLecture(targetId);
             }
           }}
         />
