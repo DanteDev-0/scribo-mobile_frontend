@@ -47,6 +47,8 @@ export function formatNoteDate(isoString) {
 }
 
 export function getCleanPreview(markdown = "") {
+  if (typeof markdown !== "string" || !markdown) return "";
+
   return markdown
     .replace(/^#+\s.*$/gm, "")
     .replace(/[*_`>#-]/g, "")

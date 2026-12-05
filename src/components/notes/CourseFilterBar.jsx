@@ -21,6 +21,7 @@ export default function CourseFilterBar({
       {courses.map((course) => {
         const isActive = normalizeText(activeFilter) === normalizeText(course);
         const count = courseCounts[course] ?? 0;
+        const displayCount = count > 10 ? "10+" : String(count);
 
         return (
           <TouchableOpacity
@@ -47,7 +48,7 @@ export default function CourseFilterBar({
                 }`}
               >
                 {"  "}
-                {count}
+                {displayCount}
               </Text>
             </Text>
           </TouchableOpacity>
