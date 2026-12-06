@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Alert, AppState } from "react-native";
+import { AppState, Linking } from "react-native";
 import {
   useAudioRecorder,
   useAudioRecorderState,
@@ -11,10 +11,13 @@ import { QUALITY_PRESETS, MIN_RECORDING_SECONDS } from "../constants/recording";
 import {
   startRecordingNotification,
   stopRecordingNotification,
+  updateRecordingNotification,
+  setRecordingNotificationActionHandler,
 } from "../utils/recordingService";
 
 export default function useLectureRecorder(navigation) {
-  const [courseName, setCourseName] = useState("Mitoloji");
+  const [alertModal, setAlertModal] = useState(null);
+  const [courseName, setCourseName] = useState("");
   const [subject, setSubject] = useState("");
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedMillis, setElapsedMillis] = useState(0);
@@ -25,6 +28,7 @@ export default function useLectureRecorder(navigation) {
     subject: false,
   });
 
+  const closeAlertModal = () => setAlertModal(null);
   const accumulatedMsRef = useRef(0); // Duraklatmadan önce biriken süre (ms)
   const segmentStartRef = useRef(null); // Aktif kayıt parçasının başlangıç zamanı (ms)
 
@@ -107,10 +111,19 @@ export default function useLectureRecorder(navigation) {
     try {
       const permission = await AudioModule.requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert(
-          "Mikrofon İzni Gerekli",
-          "Ders kaydı alabilmek için mikrofon izni vermelisiniz.",
-        );
+        setAlertModal({
+          variant: "warning",
+          icon: "mic",
+          title: "Mikrofon İzni Gerekli",
+          message:
+            "Ders kaydı alabilmek için mikrofon erişimine izin vermelisin. Cihaz ayarlarından Scribo için mikrofon iznini açabilirsin.",
+          buttonText: "Vazgeç",
+          actionText: "Ayarları Aç",
+          onAction: () => {
+            setAlertModal(null);
+            Linking.openSettings();
+          },
+        });
         return;
       }
 
@@ -139,7 +152,13 @@ export default function useLectureRecorder(navigation) {
       setElapsedMillis(0);
     } catch (err) {
       console.log("Kayıt başlatma hatası:", err);
-      Alert.alert("Hata", "Ses kaydı başlatılamadı.");
+      setAlertModal({
+        variant: "danger",
+        icon: "alert",
+        title: "Kayıt Başlatılamadı",
+        message:
+          "Ses kaydı başlatılırken bir sorun oluştu. Lütfen tekrar dene.",
+      });
     }
   };
 
@@ -149,6 +168,12 @@ export default function useLectureRecorder(navigation) {
         audioRecorder.record();
         segmentStartRef.current = Date.now();
         setIsPaused(false);
+        updateRecordingNotification(
+          courseName.trim(),
+          subject.trim(),
+          false,
+          accumulatedMsRef.current,
+        );
       } else {
         audioRecorder.pause();
         if (segmentStartRef.current) {
@@ -157,11 +182,30 @@ export default function useLectureRecorder(navigation) {
         }
         setElapsedMillis(accumulatedMsRef.current);
         setIsPaused(true);
+        updateRecordingNotification(
+          courseName.trim(),
+          subject.trim(),
+          true,
+          accumulatedMsRef.current,
+        );
       }
     } catch (err) {
       console.log("Duraklat/Devam hatası:", err);
     }
   };
+
+  // Bildirim kartındaki Duraklat / Devam Et butonunu dinler
+  const togglePauseRef = useRef(handleTogglePause);
+  togglePauseRef.current = handleTogglePause;
+
+  useEffect(() => {
+    setRecordingNotificationActionHandler((actionId) => {
+      if (actionId === "toggle_pause") {
+        togglePauseRef.current();
+      }
+    });
+    return () => setRecordingNotificationActionHandler(null);
+  }, []);
 
   const handleCancel = async () => {
     try {
@@ -182,7 +226,6 @@ export default function useLectureRecorder(navigation) {
       const totalElapsedMs = getCurrentElapsedMillis();
       const nativeDurationMs = recorderState.durationMillis || 0;
 
-      // Arka planda native kaydın gerçekten kesilip kesilmediğini doğrulamak için:
       console.log(
         `[Scribo Test] Gerçek süre: ${Math.round(totalElapsedMs / 1000)}sn | Native süre: ${Math.round(nativeDurationMs / 1000)}sn`,
       );
@@ -197,7 +240,12 @@ export default function useLectureRecorder(navigation) {
       const uri = audioRecorder.uri || recorderState.url;
 
       if (!uri) {
-        Alert.alert("Hata", "Ses dosyası oluşturulamadı.");
+        setAlertModal({
+          variant: "danger",
+          icon: "alert",
+          title: "Dosya Oluşturulamadı",
+          message: "Kaydedilen ses dosyasına ulaşılamadı.",
+        });
         return;
       }
 
@@ -215,7 +263,12 @@ export default function useLectureRecorder(navigation) {
       navigation.navigate("Notes");
     } catch (err) {
       console.log("Kayıt durdurma hatası:", err);
-      Alert.alert("Hata", "Kayıt sonlandırılamadı.");
+      setAlertModal({
+        variant: "danger",
+        icon: "alert",
+        title: "Kayıt Sonlandırılamadı",
+        message: "Kayıt durdurulurken bir hata oluştu.",
+      });
     }
   };
 
@@ -263,5 +316,7 @@ export default function useLectureRecorder(navigation) {
     handleCancel,
     closeModal,
     confirmModalAction,
+    alertModal,
+    closeAlertModal,
   };
 }

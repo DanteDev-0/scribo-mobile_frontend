@@ -16,6 +16,7 @@ import ProcessingJobCard from "../components/notes/ProcessingJobCard";
 import LectureCard from "../components/notes/LectureCard";
 import ConfirmModal from "../components/ConfirmModal";
 import { normalizeLectureStatus } from "../utils/format";
+import WarningModal from "../components/WarningModal";
 
 export default function NotesScreen({ navigation }) {
   const notes = useNotes();
@@ -231,6 +232,15 @@ export default function NotesScreen({ navigation }) {
               notes.deleteLecture(targetId);
             }
           }}
+        />
+
+        {/* Boş Arama Uyarısı */}
+        <WarningModal
+          visible={notes.searchWarningVisible}
+          title="Ders Adı Gerekli"
+          message="Arama yapabilmek için lütfen bir ders adı yazın."
+          buttonText="Tamam"
+          onClose={notes.closeSearchWarning}
         />
       </View>
     </SafeAreaView>

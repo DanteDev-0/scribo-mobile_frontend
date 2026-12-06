@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import useLectureRecorder from "../hooks/useLectureRecorder";
 import CourseFormCard from "../components/record/CourseFormCard";
 import WaveformVisualizer from "../components/record/WaveformVisualizer";
@@ -9,9 +10,50 @@ import RecordControls from "../components/record/RecordControls";
 import ConfirmModal from "../components/ConfirmModal";
 import { MIN_RECORDING_SECONDS } from "../constants/recording";
 import { formatDuration } from "../utils/format";
+import { loadCoursesOnce, addCourseToCache } from "../utils/courseCache";
+import WarningModal from "../components/WarningModal";
 
 export default function RecordScreen({ navigation }) {
   const rec = useLectureRecorder(navigation);
+  const [courses, setCourses] = useState([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      loadCoursesOnce()
+        .then((list) => {
+          if (active && Array.isArray(list)) {
+            setCourses(list);
+          }
+        })
+        .catch(() => {
+          // İlk açılışta sunucu kapalıysa ekranı bozma, elle ders yazmaya devam edebilsin
+        });
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const handleConfirm = async () => {
+    const courseToCache = rec.courseName.trim();
+    const shouldCache = rec.modalType !== "too_short" && Boolean(courseToCache);
+
+    if (shouldCache) {
+      try {
+        const updated = await addCourseToCache(courseToCache);
+        if (Array.isArray(updated)) {
+          setCourses(updated);
+        }
+      } catch {
+        // Cache yazılamasa bile kaydı göndermeyi engelleme
+      }
+    }
+
+    rec.confirmModalAction();
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#0D0D0F]" edges={["top"]}>
@@ -25,6 +67,7 @@ export default function RecordScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
       >
         <CourseFormCard
+          courses={courses}
           courseName={rec.courseName}
           subject={rec.subject}
           formErrors={rec.formErrors}
@@ -84,7 +127,18 @@ export default function RecordScreen({ navigation }) {
           rec.modalType === "too_short" ? "Kaydı Sil" : "Bitir ve Özetle"
         }
         onCancel={rec.closeModal}
-        onConfirm={rec.confirmModalAction}
+        onConfirm={handleConfirm}
+      />
+      <WarningModal
+        visible={rec.alertModal !== null}
+        variant={rec.alertModal?.variant}
+        icon={rec.alertModal?.icon}
+        title={rec.alertModal?.title}
+        message={rec.alertModal?.message}
+        buttonText={rec.alertModal?.buttonText || "Tamam"}
+        actionText={rec.alertModal?.actionText}
+        onAction={rec.alertModal?.onAction}
+        onClose={rec.closeAlertModal}
       />
     </SafeAreaView>
   );

@@ -1,9 +1,15 @@
 import React from "react";
-import { View, Text, TextInput, TouchableOpacity } from "react-native";
-import { PRESET_COURSES } from "../../constants/recording";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+} from "react-native";
 import { normalizeText } from "../../utils/format";
 
 export default function CourseFormCard({
+  courses = [],
   courseName,
   subject,
   formErrors,
@@ -17,32 +23,41 @@ export default function CourseFormCard({
         DERS ADI
       </Text>
 
-      <View className="flex-row flex-wrap gap-2 mb-2.5">
-        {PRESET_COURSES.map((course) => {
-          const selected = normalizeText(courseName) === normalizeText(course);
-          return (
-            <TouchableOpacity
-              key={course}
-              activeOpacity={0.75}
-              disabled={disabled}
-              onPress={() => onChangeCourse(course)}
-              className={`px-3.5 py-1.5 rounded-full border ${
-                selected
-                  ? "bg-[#261D17] border-[#F97316]"
-                  : "bg-[#1A1A1D] border-[#27272A]"
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  selected ? "text-[#F97316]" : "text-gray-300"
+      {courses.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          className="mb-2.5"
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {courses.map((course) => {
+            const selected =
+              normalizeText(courseName) === normalizeText(course);
+            return (
+              <TouchableOpacity
+                key={course}
+                activeOpacity={0.75}
+                disabled={disabled}
+                onPress={() => onChangeCourse(course)}
+                className={`px-3.5 py-1.5 rounded-full border ${
+                  selected
+                    ? "bg-[#261D17] border-[#F97316]"
+                    : "bg-[#1A1A1D] border-[#27272A]"
                 }`}
               >
-                {course}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                <Text
+                  className={`text-xs font-semibold ${
+                    selected ? "text-[#F97316]" : "text-gray-300"
+                  }`}
+                >
+                  {course}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
 
       <TextInput
         value={courseName}
@@ -61,7 +76,7 @@ export default function CourseFormCard({
         onChangeText={onChangeSubject}
         editable={!disabled}
         autoCapitalize="words"
-        placeholder="Konu (Örn: Olympos Tanrıları ve Teogoni)"
+        placeholder="Konu girin..."
         placeholderTextColor="#6B7280"
         returnKeyType="done"
         className={`bg-[#1A1A1D] border rounded-xl px-3.5 py-3 text-white text-sm ${

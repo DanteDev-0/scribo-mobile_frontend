@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { Keyboard, AppState } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import {
   getLecturesByCourse,
   getCourseSummaries,
@@ -10,6 +10,7 @@ import {
 import { useUploads } from "../context/UploadContext";
 import { getUserFriendlyError } from "../utils/errorHelper";
 import { normalizeText, normalizeLectureStatus } from "../utils/format";
+import { saveCoursesToCache } from "../utils/courseCache";
 
 const PAGE_SIZE = 5;
 
@@ -24,6 +25,10 @@ export default function useNotes() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const isFocused = useIsFocused();
+  const [searchWarningVisible, setSearchWarningVisible] = useState(false);
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
 
   const activeFilterRef = useRef("");
 
@@ -62,6 +67,14 @@ export default function useNotes() {
         );
 
         setCourses(courseList);
+        const pendingJobCourses = jobsRef.current
+          .map((j) => j?.courseName?.trim())
+          .filter(Boolean);
+
+        setCourses(courseList);
+        saveCoursesToCache([...pendingJobCourses, ...courseList]).catch(
+          () => {},
+        );
         setCourseCounts(counts);
 
         if (courseList.length === 0) {
@@ -122,7 +135,6 @@ export default function useNotes() {
   const retryLecture = useCallback(async (id) => {
     try {
       setError(null);
-      // Anında UI tepkisi (optimistic update -> polling otomatik başlar)
       setLectures((prev) =>
         prev.map((item) =>
           item.id === id
@@ -152,7 +164,7 @@ export default function useNotes() {
   );
 
   useEffect(() => {
-    if (!hasActiveProcessing) return;
+    if (!isFocused || !hasActiveProcessing) return;
 
     const timer = setInterval(async () => {
       if (AppState.currentState !== "active") return;
@@ -170,12 +182,15 @@ export default function useNotes() {
     }, 3500);
 
     return () => clearInterval(timer);
-  }, [hasActiveProcessing]);
+  }, [isFocused, hasActiveProcessing]);
 
   const handleSearch = () => {
     Keyboard.dismiss();
     const trimmed = inputText.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setSearchWarningVisible(true);
+      return;
+    }
 
     activeFilterRef.current = trimmed;
     setActiveFilter(trimmed);
@@ -232,5 +247,7 @@ export default function useNotes() {
     retryJob,
     dismissJob,
     retryLecture,
+    searchWarningVisible,
+    closeSearchWarning: () => setSearchWarningVisible(false),
   };
 }
