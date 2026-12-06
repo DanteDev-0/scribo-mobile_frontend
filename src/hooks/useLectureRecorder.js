@@ -7,7 +7,12 @@ import {
   AudioModule,
 } from "expo-audio";
 import { useUploads } from "../context/UploadContext";
+import { checkDuplicateLecture } from "../api/lectureApi";
+import { getLecturesByCourse } from "../api/lectureApi";
 import { QUALITY_PRESETS, MIN_RECORDING_SECONDS } from "../constants/recording";
+import { normalizeText } from "../utils/format";
+import { getCachedCourses } from "../utils/courseCache";
+import { getCachedLectures, getCachedSummaries } from "../utils/notesCache";
 import {
   startRecordingNotification,
   stopRecordingNotification,
@@ -15,11 +20,14 @@ import {
   setRecordingNotificationActionHandler,
 } from "../utils/recordingService";
 
+const DUPLICATE_CHECK_TIMEOUT_MS = 2500;
+
 export default function useLectureRecorder(navigation) {
   const [alertModal, setAlertModal] = useState(null);
   const [courseName, setCourseName] = useState("");
   const [subject, setSubject] = useState("");
   const [isPaused, setIsPaused] = useState(false);
+  const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
   const [elapsedMillis, setElapsedMillis] = useState(0);
   const [selectedQuality, setSelectedQuality] = useState(QUALITY_PRESETS[1]);
   const [modalType, setModalType] = useState(null); // null | "confirm_stop" | "too_short"
@@ -31,8 +39,9 @@ export default function useLectureRecorder(navigation) {
   const closeAlertModal = () => setAlertModal(null);
   const accumulatedMsRef = useRef(0); // Duraklatmadan önce biriken süre (ms)
   const segmentStartRef = useRef(null); // Aktif kayıt parçasının başlangıç zamanı (ms)
+  const checkingRef = useRef(false);
 
-  const { enqueueUpload } = useUploads();
+  const { jobs, enqueueUpload } = useUploads();
 
   const audioRecorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
@@ -44,7 +53,10 @@ export default function useLectureRecorder(navigation) {
   const recorderState = useAudioRecorderState(audioRecorder, 100);
 
   const isActiveSession = recorderState.isRecording || isPaused;
-  const canStart = courseName.trim().length > 0 && subject.trim().length > 0;
+  const canStart =
+    courseName.trim().length > 0 &&
+    subject.trim().length > 0 &&
+    !isCheckingDuplicate;
 
   const getCurrentElapsedMillis = useCallback(() => {
     const runningMs = segmentStartRef.current
@@ -94,9 +106,88 @@ export default function useLectureRecorder(navigation) {
     }
   };
 
+  // Mevcut ders adıyla eşleştir + aynı konu var mı kontrol et (kuyruk -> API -> cache)
+  const resolveCourseAndCheckDuplicate = async (rawCourse, rawSubject) => {
+    const targetCourseKey = normalizeText(rawCourse);
+    const targetSubjectKey = normalizeText(rawSubject);
+
+    const [cachedCourses, cachedSummaries] = await Promise.all([
+      getCachedCourses().catch(() => null),
+      getCachedSummaries().catch(() => null),
+    ]);
+
+    const knownCourses = [
+      ...(Array.isArray(cachedSummaries?.courses)
+        ? cachedSummaries.courses
+        : []),
+      ...(Array.isArray(cachedCourses) ? cachedCourses : []),
+    ];
+
+    const matchingCourseNames = [];
+    const seenExact = new Set();
+
+    for (const name of knownCourses) {
+      const trimmed = (name || "").trim();
+      if (!trimmed) continue;
+      if (
+        normalizeText(trimmed) === targetCourseKey &&
+        !seenExact.has(trimmed)
+      ) {
+        seenExact.add(trimmed);
+        matchingCourseNames.push(trimmed);
+      }
+    }
+
+    // Daha önce kayıtlı bir dersle eşleşiyorsa aynı yazımı kullan
+    const resolvedCourse = matchingCourseNames[0] || rawCourse;
+
+    // 1) Telefondaki bekleyen kuyrukta aynı ders + konu var mı?
+    const existsInQueue = jobs.some(
+      (job) =>
+        normalizeText(job?.courseName) === targetCourseKey &&
+        normalizeText(job?.subject) === targetSubjectKey,
+    );
+    if (existsInQueue) {
+      return { resolvedCourse, isDuplicate: true };
+    }
+
+    // 2) Backend'e kısa timeout ile sor (eski bölünmüş yazımlar varsa hepsine bak)
+    const namesToQuery =
+      matchingCourseNames.length > 0 ? matchingCourseNames : [resolvedCourse];
+
+    try {
+      const existsOnServer = await checkDuplicateLecture(
+        resolvedCourse,
+        rawSubject,
+        { timeoutMs: DUPLICATE_CHECK_TIMEOUT_MS },
+      );
+
+      return { resolvedCourse, isDuplicate: existsOnServer };
+    } catch {
+      // 3) Sunucu kapalıysa veya zaman aşımı olduysa yerel önbelleğe düş
+      const cachedResults = await Promise.all(
+        namesToQuery.map((name) => getCachedLectures(name).catch(() => null)),
+      );
+
+      const existsInCache = cachedResults.some(
+        (list) =>
+          Array.isArray(list) &&
+          list.some(
+            (item) => normalizeText(item?.subject) === targetSubjectKey,
+          ),
+      );
+
+      return { resolvedCourse, isDuplicate: existsInCache };
+    }
+  };
+
   const handleStartRecording = async () => {
-    const isCourseEmpty = !courseName.trim();
-    const isSubjectEmpty = !subject.trim();
+    if (checkingRef.current) return;
+
+    const trimmedCourse = courseName.trim();
+    const trimmedSubject = subject.trim();
+    const isCourseEmpty = !trimmedCourse;
+    const isSubjectEmpty = !trimmedSubject;
 
     if (isCourseEmpty || isSubjectEmpty) {
       setFormErrors({
@@ -107,6 +198,36 @@ export default function useLectureRecorder(navigation) {
     }
 
     setFormErrors({ courseName: false, subject: false });
+
+    checkingRef.current = true;
+    setIsCheckingDuplicate(true);
+
+    let resolvedCourse = trimmedCourse;
+    try {
+      const checkResult = await resolveCourseAndCheckDuplicate(
+        trimmedCourse,
+        trimmedSubject,
+      );
+      resolvedCourse = checkResult.resolvedCourse;
+
+      if (resolvedCourse !== trimmedCourse) {
+        setCourseName(resolvedCourse);
+      }
+
+      if (checkResult.isDuplicate) {
+        setAlertModal({
+          variant: "warning",
+          icon: "alert",
+          title: "Aynı Konu Zaten Var",
+          message: `"${resolvedCourse}" dersinde "${trimmedSubject}" adında bir kayıt zaten mevcut. Lütfen farklı bir konu adı girin.`,
+          buttonText: "Tamam",
+        });
+        return;
+      }
+    } finally {
+      checkingRef.current = false;
+      setIsCheckingDuplicate(false);
+    }
 
     try {
       const permission = await AudioModule.requestRecordingPermissionsAsync();
@@ -144,7 +265,7 @@ export default function useLectureRecorder(navigation) {
         isMeteringEnabled: true,
       });
 
-      await startRecordingNotification(courseName.trim(), subject.trim());
+      await startRecordingNotification(resolvedCourse, trimmedSubject);
       audioRecorder.record();
 
       accumulatedMsRef.current = 0;
@@ -301,6 +422,7 @@ export default function useLectureRecorder(navigation) {
     isPaused,
     isActiveSession,
     canStart,
+    isCheckingDuplicate,
     selectedQuality,
     setSelectedQuality,
     formErrors,

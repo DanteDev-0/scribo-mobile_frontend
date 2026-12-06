@@ -1,5 +1,14 @@
 export const normalizeText = (text = "") =>
-  text.trim().replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
+  text
+    .trim()
+    .replace(/[İIı]/g, "i")
+    .replace(/[Şş]/g, "s")
+    .replace(/[Ğğ]/g, "g")
+    .replace(/[Üü]/g, "u")
+    .replace(/[Öö]/g, "o")
+    .replace(/[Çç]/g, "c")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 
 // Kayıt sayacı için: ms -> "00:12:45"
 export function formatDuration(millis = 0) {
@@ -20,10 +29,23 @@ export function formatDurationMinutes(seconds) {
   return `${mins} dk`;
 }
 
+export function parseApiDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof value === "number") return new Date(value);
+
+  // .NET'in 7 basamaklı salisesini (ör. .1234567) Hermes için 3 basamağa indir
+  const cleanIso = String(value)
+    .trim()
+    .replace(/(\.\d{3})\d+/, "$1");
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(cleanIso);
+
+  return new Date(hasTimezone ? cleanIso : `${cleanIso}Z`);
+}
+
 export function formatNoteDate(isoString) {
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  if (isNaN(date.getTime())) return "";
+  const date = parseApiDate(isoString);
+  if (!date || isNaN(date.getTime())) return "";
 
   const now = new Date();
   const isToday =

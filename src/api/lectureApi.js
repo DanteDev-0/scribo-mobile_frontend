@@ -1,7 +1,12 @@
 // Visual Studio launchSettings.json içindeki "http" profilinin portunu yaz
-const BASE_URL = "http://10.0.2.2:5213/api";
+const BASE_URL = (
+  process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:5213/api"
+).replace(/\/+$/, "");
 
 const APP_KEY = process.env.EXPO_PUBLIC_APP_KEY || "";
+
+const DEFAULT_TIMEOUT_MS = 10000;
+const UPLOAD_TIMEOUT_MS = 300000; // 5 dk (uzun ders kayıtları için)
 
 function withAppKey(extraHeaders = {}) {
   return {
@@ -10,7 +15,30 @@ function withAppKey(extraHeaders = {}) {
   };
 }
 
-export async function getLecturesByCourse(courseName = "", date = null) {
+async function fetchWithTimeout(
+  url,
+  options = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+) {
+  const controller = timeoutMs > 0 ? new AbortController() : null;
+  const timer =
+    timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+  try {
+    return await fetch(url, {
+      ...options,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function getLecturesByCourse(
+  courseName = "",
+  date = null,
+  { timeoutMs = DEFAULT_TIMEOUT_MS } = {},
+) {
   const params = new URLSearchParams();
 
   if (courseName && courseName.trim()) {
@@ -24,10 +52,15 @@ export async function getLecturesByCourse(courseName = "", date = null) {
   const url = query ? `${BASE_URL}/Lecture?${query}` : `${BASE_URL}/Lecture`;
   console.log("GET isteği atılıyor:", url);
 
-  const response = await fetch(url, {
-    method: "GET",
-    headers: withAppKey(),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: "GET",
+      headers: withAppKey(),
+    },
+    timeoutMs,
+  );
+
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(`HTTP ${response.status}: ${errorText}`);
@@ -61,7 +94,7 @@ export function createLectureRecord({
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
-    xhr.timeout = 120000;
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
 
     // Content-Type bilerek yazılmıyor; Android boundary'yi otomatik ekler
     const headers = withAppKey({ Accept: "application/json" });
@@ -93,14 +126,21 @@ export function createLectureRecord({
   });
 }
 
-export async function getCourseSummaries() {
+export async function getCourseSummaries({
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+} = {}) {
   const url = `${BASE_URL}/Lecture/courses`;
   console.log("GET isteği atılıyor:", url);
 
-  const response = await fetch(url, {
-    method: "GET",
-    headers: withAppKey(),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: "GET",
+      headers: withAppKey(),
+    },
+    timeoutMs,
+  );
+
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(`HTTP ${response.status}: ${errorText}`);
@@ -109,14 +149,21 @@ export async function getCourseSummaries() {
   return await response.json();
 }
 
-export async function softDeleteLecture(id) {
+export async function softDeleteLecture(
+  id,
+  { timeoutMs = DEFAULT_TIMEOUT_MS } = {},
+) {
   const url = `${BASE_URL}/Lecture/${id}/soft-delete`;
   console.log("DELETE isteği atılıyor:", url);
 
-  const response = await fetch(url, {
-    method: "DELETE",
-    headers: withAppKey(),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: "DELETE",
+      headers: withAppKey(),
+    },
+    timeoutMs,
+  );
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -126,18 +173,54 @@ export async function softDeleteLecture(id) {
   return true;
 }
 
-export async function retryLectureProcessing(id) {
+export async function retryLectureProcessing(
+  id,
+  { timeoutMs = DEFAULT_TIMEOUT_MS } = {},
+) {
   const url = `${BASE_URL}/Lecture/${id}/retry`;
   console.log("POST retry isteği atılıyor:", url);
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: withAppKey(),
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: "POST",
+      headers: withAppKey(),
+    },
+    timeoutMs,
+  );
+
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(`HTTP ${response.status}: ${errorText}`);
   }
 
   return true;
+}
+
+export async function checkDuplicateLecture(
+  courseName,
+  subject,
+  { timeoutMs = 2500 } = {},
+) {
+  const params = new URLSearchParams({
+    courseName: courseName.trim(),
+    subject: subject.trim(),
+  });
+
+  const response = await fetchWithTimeout(
+    `${BASE_URL}/Lecture/check-duplicate?${params.toString()}`,
+    {
+      method: "GET",
+      headers: withAppKey(),
+    },
+    timeoutMs,
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`HTTP ${response.status}: ${errorText}`);
+  }
+
+  const data = await response.json();
+  return Boolean(data?.exists);
 }

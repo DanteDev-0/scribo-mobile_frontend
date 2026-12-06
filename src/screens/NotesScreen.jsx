@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react-native";
 import useNotes from "../hooks/userNotes";
 import NotesSearchBar from "../components/notes/NotesSearchBar";
 import CourseFilterBar from "../components/notes/CourseFilterBar";
@@ -71,11 +71,7 @@ export default function NotesScreen({ navigation }) {
         {/* Başlık + Toplam Not Sayısı */}
         <View className="flex-row items-center gap-2.5 mb-3.5">
           <Text className="text-white text-2xl font-bold">Ders Notlarım</Text>
-          <View className="px-2.5 py-0.5 rounded-full bg-[#1C1C20] border border-[#2A2A30]">
-            <Text className="text-gray-400 text-xs font-medium">
-              {notes.filteredLectures.length} Not
-            </Text>
-          </View>
+          <View className="px-2.5 py-0.5 rounded-full bg-[#1C1C20] border border-[#2A2A30]"></View>
         </View>
 
         <NotesSearchBar
@@ -118,13 +114,29 @@ export default function NotesScreen({ navigation }) {
               ))}
 
               {notes.error && (
-                <View className="mb-3 p-3.5 rounded-xl bg-[#1F1215] border border-red-500/40">
-                  <Text className="text-red-400 font-semibold text-sm">
-                    Bağlantı Hatası
-                  </Text>
-                  <Text className="text-red-300 text-xs mt-1">
-                    {notes.error}
-                  </Text>
+                <View className="mb-3 p-3.5 rounded-xl bg-[#1F1215] border border-red-500/40 flex-row items-center justify-between gap-3">
+                  <View className="flex-1">
+                    <Text className="text-red-400 font-semibold text-sm">
+                      Bağlantı Hatası
+                    </Text>
+                    <Text className="text-red-300 text-xs mt-1">
+                      {notes.error}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    disabled={notes.refreshing}
+                    onPress={notes.refresh}
+                    className={`flex-row items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2B171B] border border-red-500/40 ${
+                      notes.refreshing ? "opacity-50" : ""
+                    }`}
+                  >
+                    <RefreshCw size={13} color="#FCA5A5" />
+                    <Text className="text-red-200 text-xs font-semibold">
+                      {notes.refreshing ? "Deneniyor..." : "Tekrar Dene"}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               )}
             </>
