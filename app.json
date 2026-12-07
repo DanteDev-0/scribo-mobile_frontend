@@ -10,7 +10,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "NSMicrophoneUsageDescription": "Ders kayıtları alabilmek için mikrofon erişimi gerekir."
       }
     },
@@ -50,7 +52,8 @@
           "enableBackgroundRecording": true
         }
       ],
-      "./plugins/withNotifeeForegroundService"
+      "./plugins/withNotifeeForegroundService",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

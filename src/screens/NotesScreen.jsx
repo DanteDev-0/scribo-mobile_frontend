@@ -17,6 +17,7 @@ import LectureCard from "../components/notes/LectureCard";
 import ConfirmModal from "../components/ConfirmModal";
 import { normalizeLectureStatus } from "../utils/format";
 import WarningModal from "../components/WarningModal";
+// import CacheRecovery from "../components/CacheRecovery";
 
 export default function NotesScreen({ navigation }) {
   const notes = useNotes();
@@ -67,12 +68,12 @@ export default function NotesScreen({ navigation }) {
 
   return (
     <SafeAreaView className="flex-1 bg-[#0D0D0F]" edges={["top"]}>
+      {/* <CacheRecovery /> */}
       <View className="flex-1 px-4 pt-3">
         {/* Başlık + Toplam Not Sayısı */}
-        <View className="flex-row items-center gap-2.5 mb-3.5">
-          <Text className="text-white text-2xl font-bold">Ders Notlarım</Text>
-          <View className="px-2.5 py-0.5 rounded-full bg-[#1C1C20] border border-[#2A2A30]"></View>
-        </View>
+        <Text className="text-white text-2xl font-bold mb-3.5">
+          Ders Notlarım
+        </Text>
 
         <NotesSearchBar
           value={notes.inputText}
