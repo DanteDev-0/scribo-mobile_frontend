@@ -15,6 +15,10 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://scribo.objectika.com/api",
+        "EXPO_PUBLIC_APP_KEY": "8489d233da5440a0acc5706006776d4fa16e38c9e0874ec1a498092e783caf5f"
       }
     },
     "production": {

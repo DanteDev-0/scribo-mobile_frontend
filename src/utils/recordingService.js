@@ -2,11 +2,12 @@ import { Platform } from "react-native";
 import notifee, {
   AndroidImportance,
   AndroidForegroundServiceType,
+  AndroidVisibility,
   EventType,
 } from "@notifee/react-native";
 import { formatDuration } from "./format";
 
-const CHANNEL_ID = "lecture-recording";
+const CHANNEL_ID = "lecture-recording-v2";
 const NOTIFICATION_ID = "active-lecture-recording";
 const APP_ICON = require("../../assets/icon.png");
 
@@ -60,6 +61,7 @@ async function renderNotification({
       timestamp: Date.now() - elapsedMillis,
       color: isPaused ? "#71717A" : "#F97316",
       largeIcon: APP_ICON,
+      visibility: AndroidVisibility.PUBLIC,
       foregroundServiceTypes: [
         AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_MICROPHONE,
       ],
@@ -87,7 +89,9 @@ export async function startRecordingNotification(courseName, subject) {
     await notifee.createChannel({
       id: CHANNEL_ID,
       name: "Ders Kaydı",
-      importance: AndroidImportance.LOW,
+      importance: AndroidImportance.DEFAULT,
+      vibration: false,
+      visibility: AndroidVisibility.PUBLIC,
     });
 
     await renderNotification({
@@ -95,6 +99,7 @@ export async function startRecordingNotification(courseName, subject) {
       subject,
       isPaused: false,
       elapsedMillis: 0,
+      visibility: AndroidVisibility.PUBLIC,
     });
   } catch (err) {
     console.warn("Foreground service başlatılamadı:", err);

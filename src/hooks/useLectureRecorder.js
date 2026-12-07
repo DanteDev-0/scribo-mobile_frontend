@@ -247,11 +247,13 @@ export default function useLectureRecorder(navigation) {
         });
         return;
       }
+      await startRecordingNotification(resolvedCourse, trimmedSubject);
 
       await AudioModule.setAudioModeAsync({
         playsInSilentMode: true,
         allowsRecording: true,
         shouldPlayInBackground: true,
+        allowsBackgroundRecording: true,
         interruptionMode: "doNotMix",
       });
 
@@ -265,7 +267,6 @@ export default function useLectureRecorder(navigation) {
         isMeteringEnabled: true,
       });
 
-      await startRecordingNotification(resolvedCourse, trimmedSubject);
       audioRecorder.record();
 
       accumulatedMsRef.current = 0;

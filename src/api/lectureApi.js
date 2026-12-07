@@ -1,6 +1,6 @@
 // Visual Studio launchSettings.json içindeki "http" profilinin portunu yaz
 const BASE_URL = (
-  process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:5213/api"
+  process.env.EXPO_PUBLIC_API_URL || "https://scribo.objectika.com/api"
 ).replace(/\/+$/, "");
 
 const APP_KEY = process.env.EXPO_PUBLIC_APP_KEY || "";
