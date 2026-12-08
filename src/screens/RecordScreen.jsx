@@ -58,6 +58,7 @@ export default function RecordScreen({ navigation }) {
   return (
     <SafeAreaView className="flex-1 bg-[#0D0D0F]" edges={["top"]}>
       <ScrollView
+        nestedScrollEnabled={true}
         className="flex-1 bg-[#0D0D0F]"
         contentContainerStyle={{
           flexGrow: 1,

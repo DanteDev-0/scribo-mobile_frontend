@@ -1,12 +1,8 @@
 import React from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-} from "react-native";
+import { View, Text, TextInput } from "react-native";
+import { ScrollView, Pressable } from "react-native-gesture-handler";
 import { normalizeText } from "../../utils/format";
+import useTabSwipeLock from "../../hooks/useTabSwipeLock";
 
 export default function CourseFormCard({
   courses = [],
@@ -17,6 +13,8 @@ export default function CourseFormCard({
   onChangeCourse,
   onChangeSubject,
 }) {
+  const { containerHandlers, scrollHandlers } = useTabSwipeLock();
+
   return (
     <View className="bg-[#141416] border border-[#222226] rounded-2xl p-3.5">
       <Text className="text-[11px] font-semibold tracking-wider text-gray-400 mb-2">
@@ -24,39 +22,52 @@ export default function CourseFormCard({
       </Text>
 
       {courses.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          className="mb-2.5"
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {courses.map((course) => {
-            const selected =
-              normalizeText(courseName) === normalizeText(course);
-            return (
-              <TouchableOpacity
-                key={course}
-                activeOpacity={0.75}
-                disabled={disabled}
-                onPress={() => onChangeCourse(course)}
-                className={`px-3.5 py-1.5 rounded-full border ${
-                  selected
-                    ? "bg-[#261D17] border-[#F97316]"
-                    : "bg-[#1A1A1D] border-[#27272A]"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    selected ? "text-[#F97316]" : "text-gray-300"
-                  }`}
+        <View {...containerHandlers} className="mb-2.5">
+          <ScrollView
+            horizontal
+            nestedScrollEnabled={true}
+            overScrollMode="never"
+            disallowInterruption={true}
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ gap: 8 }}
+            {...scrollHandlers}
+          >
+            {courses.map((course) => {
+              const selected =
+                normalizeText(courseName) === normalizeText(course);
+
+              return (
+                <Pressable
+                  key={course}
+                  disabled={disabled}
+                  onPress={() => onChangeCourse(course)}
+                  style={({ pressed }) => ({
+                    opacity: pressed && !disabled ? 0.75 : 1,
+                  })}
                 >
-                  {course}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <View
+                    className={`px-3.5 py-1.5 rounded-full border ${
+                      selected
+                        ? "bg-[#261D17] border-[#F97316]"
+                        : "bg-[#1A1A1D] border-[#27272A]"
+                    }`}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      className={`text-xs font-semibold ${
+                        selected ? "text-[#F97316]" : "text-gray-300"
+                      }`}
+                    >
+                      {course}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       )}
 
       <TextInput
